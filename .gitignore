@@ -12,9 +12,6 @@ wheels/
 # Project-specific files
 data/
 
-# Executed notebook experiment runs (large binary outputs)
-notebooks/runs/
-
 # LaTeX build artifacts
 paper/*.aux
 paper/*.bbl
