@@ -12,3 +12,16 @@ wheels/
 # Project-specific files
 data/
 
+# Executed notebook experiment runs (large binary outputs)
+notebooks/runs/
+
+# LaTeX build artifacts
+paper/*.aux
+paper/*.bbl
+paper/*.blg
+paper/*.log
+paper/*.out
+paper/*.synctex.gz
+
+# IDE
+.cursor/

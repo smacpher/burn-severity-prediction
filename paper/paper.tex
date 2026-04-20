@@ -1,0 +1,371 @@
+\documentclass[10pt,twocolumn]{article}
+
+\usepackage[margin=0.75in]{geometry}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{natbib}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage{url}
+
+\bibliographystyle{apalike}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!60!black,
+  citecolor=blue!60!black,
+  urlcolor=blue!60!black,
+}
+
+\setlength{\columnsep}{0.3in}
+
+\title{Predicting Burn Severity from Pre-Fire Satellite Imagery:\\
+A Proof-of-Concept Using Logistic Regression\\
+on the CZU Lightning Complex Fire}
+
+\author{Sean MacPherson}
+
+\date{April 2026}
+
+\begin{document}
+\maketitle
+
+% ============================================================
+\begin{abstract}
+Wildfire policy in California is shifting toward proactive land stewardship through prescribed and cultural burns, yet deciding \emph{where} to burn remains resource-intensive and is often guided by coarse heuristics such as time since last fire.
+This paper presents a proof-of-concept model that uses pre-fire satellite imagery and topographic features to predict whether a 30\,m pixel will burn, evaluated on the CZU Aug Lightning Complex Fire of August 2020.
+Seven covariates---pre-fire NDVI, NBR, NDMI, elevation, slope, and decomposed aspect---are extracted from Landsat~8 surface reflectance and a USGS 30\,m digital elevation model.
+A logistic regression classifier is trained and evaluated using a spatial block cross-validation scheme with 449 disjoint blocks ($\sim$960\,m $\times$ 960\,m each) split into five folds.
+At the default 0.50 decision threshold the model achieves 91.8\% accuracy but only 61.7\% balanced accuracy (Cohen's $\kappa = 0.328$), reflecting the severe class imbalance ($\sim$90\% burned pixels).
+After tuning the decision threshold to 0.77 to maximize Cohen's $\kappa$, balanced accuracy increases to 69.9\% ($\kappa = 0.402$) with recall for the minority unburned class rising from 24.4\% to 45.5\%.
+These results demonstrate that pre-fire data alone carries meaningful signal about burn outcomes, suggesting that more sophisticated models trained across multiple fires could eventually help land managers prioritize areas for prescribed burns.
+\end{abstract}
+
+% ============================================================
+\section{Introduction}
+\label{sec:intro}
+
+Over the past 50 years, there has been a significant increase in the size and severity of wildfires in California \citep{cdfw2026wildfire}. A growing body of evidence indicates that aggressive fire suppression increases future wildfire severity, while frequent, low-intensity fire reduces wildfire risk \citep{kreider2024suppression, wu2023lowintensity}. As a result, wildfire policy is shifting toward more actively stewarding land through prescribed fires and cultural burns to proactively reduce fuel loads \citep{newsom2025fire, hankins2021fire}.
+
+However, significant barriers remain to reintroducing fire at scale. One of the most pressing is that managing prescribed burns is highly resource-intensive \citep{kolden2019barriers}. Given limited budgets and crews, how should managers choose which areas to treat? A common prioritization criterion is time since last burn \citep{prior2013deciding}, but this heuristic does not account for localized landscape features---such as vegetation density or topography---that influence burn severity.
+
+Satellite data and machine learning may offer a solution. If we can proactively identify areas at relatively higher risk of burning severely, we can more effectively allocate limited resources to prescribed burns on those areas \citep{wu2023lowintensity}. Recent studies have demonstrated that it is possible to predict burn severity from pre-fire satellite imagery and topographic information such as elevation, slope, and aspect \citep{simafranca2024superlearner, potter2022scu, ghali2023deeplearning}. In light of this, this project explores this emerging field by developing a simple model to predict burn severity from pre-fire data.
+
+This paper develops a binary burn-severity classifier---predicting burned versus unburned---using logistic regression trained on pre-fire Landsat~8 reflectance indices and USGS digital elevation data, evaluated on a single recent California megafire: the CZU Aug Lightning Complex Fire of August 2020. The model is intended as a proof-of-concept demonstrating that pre-fire data alone carries signal about where fires will burn, rather than as a production-ready tool. Importantly, all features used in this model are available \emph{before} a fire starts, making this approach viable for proactive monitoring---a markedly harder prediction task than post-fire severity assessment methods such as the Double-Step U-Net \citep{farasin2020doublestep}, which leverage post-fire satellite images.
+
+% ============================================================
+\section{Data}
+\label{sec:data}
+
+\subsection{Study Area}
+The CZU Aug Lightning Complex Fire ignited on August 16, 2020 in the Santa Cruz Mountains of California. The fire burned approximately 350\,km$^2$ across varied terrain including coastal redwood forests, chaparral, and mixed hardwood stands.
+
+\subsection{Burn Severity Ground Truth}
+Burn severity labels were obtained from the Monitoring Trends in Burn Severity (MTBS) dataset \citep{eidenshink2007mtbs}, a dataset provided by the USDA Forest Service and U.S.\ Geological Survey that is widely used in burn severity research. MTBS provides fire perimeters for all large U.S.\ wildfires since 1984 and thematic severity maps that combine post-fire satellite imagery with analyst interpretation to classify each 30\,m pixel into six classes: (1)~Unburned/Low, (2)~Low, (3)~Moderate, (4)~High, (5)~Increased Greenness, and (6)~Mask/No~Data.
+
+The fire perimeter (shapefile), thematic severity raster, and pre-fire satellite imagery were downloaded from the MTBS fire bundle for event \texttt{CA3726212222320200816}. All raster data has a spatial resolution of 30\,m in the Albers Equal Area projection (EPSG:5070).
+
+Figure~\ref{fig:severity_maps} shows the MTBS thematic severity classification alongside the derived binary label used for modeling. Table~\ref{tab:class_distribution} shows the distribution of MTBS severity classes within the fire perimeter. Classes~5 and~6 were excluded from modeling. The remaining four classes were reduced to a binary label: severity classes $\geq 2$ (Low, Moderate, High) were labeled as \emph{burned}~(1), and class~1 (Unburned/Low) was labeled as \emph{unburned}~(0). This yields a dataset of 387,943 pixels with a pronounced class imbalance: 90.5\% burned and 9.5\% unburned.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig_severity_maps.pdf}
+  \caption{MTBS thematic burn severity (left) and the derived binary burned-vs.-unburned label (right) for the CZU Aug Lightning Complex Fire (August 2020). Pixels outside the fire perimeter are masked in white.}
+  \label{fig:severity_maps}
+\end{figure*}
+
+\begin{table}[t]
+  \centering
+  \caption{Distribution of MTBS severity classes within the CZU fire perimeter (386,233 total pixels). Classes~5 and~6 are excluded from modeling.}
+  \label{tab:class_distribution}
+  \begin{tabular}{@{}clrr@{}}
+    \toprule
+    Class & Label & Pixels & Pct.\ (\%) \\
+    \midrule
+    1 & Unburned/Low       &  35,270 &  9.13 \\
+    2 & Low                & 119,212 & 30.87 \\
+    3 & Moderate           & 100,817 & 26.10 \\
+    4 & High               & 129,954 & 33.65 \\
+    5 & Increased Greenness &     688 &  0.18 \\
+    6 & Mask / No Data     &     287 &  0.07 \\
+    \midrule
+    \multicolumn{2}{l}{\textbf{Binary (classes 1--4 only)}} & \textbf{387,943} & \\
+    \cmidrule{1-2}
+    & Unburned (0)        &  37,010 &  9.54 \\
+    & Burned (1)          & 350,933 & 90.46 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{figures/fig_class_distribution.pdf}
+  \caption{Distribution of MTBS thematic severity classes (left) and binary modeling labels (right) within the fire perimeter.}
+  \label{fig:class_distribution}
+\end{figure}
+
+
+\subsection{Pre-Fire Reflectance Features}
+Pre-fire surface reflectance was obtained from the MTBS fire bundle, which includes a Landsat~8 acquisition from July 24, 2020---approximately three weeks before ignition. Red, near-infrared (NIR), short-wave infrared 1 (SWIR1), and SWIR2 bands were extracted and converted to fractional reflectance. Three spectral vegetation indices were computed:
+\begin{itemize}[nosep]
+  \item \textbf{NDVI} (Normalized Difference Vegetation Index): $\frac{\text{NIR} - \text{Red}}{\text{NIR} + \text{Red}}$
+  \item \textbf{NBR} (Normalized Burn Ratio): $\frac{\text{NIR} - \text{SWIR2}}{\text{NIR} + \text{SWIR2}}$
+  \item \textbf{NDMI} (Normalized Difference Moisture Index): $\frac{\text{NIR} - \text{SWIR1}}{\text{NIR} + \text{SWIR1}}$
+\end{itemize}
+These indices capture vegetation greenness, structural integrity, and moisture content, respectively---all of which are known to influence fire behavior and burn severity.
+
+\subsection{Topographic Features}
+A 30\,m digital elevation model (DEM) was downloaded from the USGS 3D Elevation Program (3DEP) via the \texttt{py3dep} Python library. Elevation values were used directly, and slope (in degrees) and aspect were derived using \texttt{numpy.gradient}. Aspect represents a circular variable ranging from $0$--$360^\circ$; to convey this cyclic relationship to the model, aspect $\theta$ was decomposed into $\sin(\theta)$ and $\cos(\theta)$, ensuring that nearby compass directions remain close in feature space (e.g., $350^\circ$ is near $10^\circ$).
+
+Figure~\ref{fig:dem_slope_aspect} shows the elevation, slope, and aspect rasters for the study area.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig_dem_slope_aspect.pdf}
+  \caption{Topographic features derived from the USGS 3DEP 30\,m DEM: elevation (left), slope in degrees (center), and aspect (right).}
+  \label{fig:dem_slope_aspect}
+\end{figure*}
+
+\subsection{Raster Alignment and Feature Matrix}
+All feature rasters were reprojected to match the MTBS severity raster's coordinate reference system, resolution, and spatial extent using \texttt{rasterio.warp.reproject} with bilinear resampling. The seven aligned covariates---NDVI, NBR, NDMI, elevation, slope, $\sin(\text{aspect})$, and $\cos(\text{aspect})$---were flattened and stacked into an $N \times 7$ feature matrix, where each row corresponds to one 30\,m $\times$ 30\,m pixel.
+
+% ============================================================
+\section{Methodology}
+\label{sec:methods}
+
+\subsection{Model Architecture}
+A logistic regression classifier was chosen as a simple, interpretable baseline. Features were standardized to zero mean and unit variance using \texttt{scikit-learn}'s \texttt{StandardScaler} before fitting. The model was trained using the \texttt{LogisticRegression} implementation with a maximum of 1{,}000 iterations.
+
+\subsection{Spatial Block Cross-Validation}
+\label{sec:cv}
+
+For a burn severity prediction model to be practically useful, it must generalize to future fires---including fires on the same land where vegetation may regrow in different patterns. A model that memorizes pixel-level associations without learning meaningful feature--severity relationships will fail to generalize beyond its training data.
+
+Standard random cross-validation is inappropriate for spatial data because nearby pixels are highly correlated. If a test pixel's immediate neighbors appear in the training set, the model can exploit spatial autocorrelation---effectively learning to interpolate between nearby pixels rather than learning the true relationship between features and burn severity.
+
+To address this, a \emph{spatial block cross-validation} scheme was used. The raster was divided into $32 \times 32$~pixel blocks ($\sim$960\,m $\times$ 960\,m each), yielding 449 disjoint blocks. These blocks were shuffled and split into $k = 5$ folds using \texttt{scikit-learn}'s \texttt{GroupKFold}, so that each block appears in exactly one test fold. For each fold, the model was trained on approximately 360 blocks ($\sim$310{,}000 pixels) and evaluated on the remaining $\sim$90 blocks ($\sim$78{,}000 pixels).
+
+This spatial splitting ensures that the model is evaluated on contiguous regions it has never seen during training, providing a more realistic estimate of generalization to new spatial areas. Figure~\ref{fig:cv_folds} illustrates the spatial block structure across all five folds, and Figure~\ref{fig:cv_union} confirms that the union of all test folds covers every pixel exactly once.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig_cv_folds.pdf}
+  \caption{Spatial block cross-validation structure: each panel shows one of five folds, with training blocks in gray and test blocks in color. Blocks are $32 \times 32$ pixels ($\sim$960\,m $\times$ 960\,m).}
+  \label{fig:cv_folds}
+\end{figure*}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.85\columnwidth]{figures/fig_cv_union.pdf}
+  \caption{Union of all five test folds, colored by fold. Every pixel appears in exactly one test set, ensuring complete and non-overlapping evaluation.}
+  \label{fig:cv_union}
+\end{figure}
+
+\subsection{Evaluation Metrics}
+Given the severe class imbalance (90.5\% burned), overall accuracy alone is misleading---a trivial classifier predicting the majority class would achieve $\sim$90\% accuracy. We therefore report:
+\begin{itemize}[nosep]
+  \item \textbf{Balanced accuracy}: the arithmetic mean of per-class recall, where a trivial classifier scores 50\%.
+  \item \textbf{Cohen's $\kappa$}: agreement above chance; $\kappa = 0$ for a trivial classifier, $\kappa = 1$ for perfect agreement.
+  \item \textbf{ROC AUC}: the area under the receiver operating characteristic curve, measuring discrimination ability.
+  \item \textbf{Brier score}: the mean squared error of predicted probabilities, measuring calibration.
+  \item Per-class \textbf{precision}, \textbf{recall}, and \textbf{F1 score}.
+\end{itemize}
+
+\subsection{Decision Threshold Tuning}
+By default, logistic regression assigns the positive class when $P(\text{burned}) \geq 0.5$. For imbalanced data this threshold is often suboptimal. We swept thresholds from 0.05 to 0.95 (step 0.01) on the held-out predictions of each CV fold, selecting the threshold that maximizes the mean Cohen's $\kappa$ across folds.
+
+\subsection{Tools}
+Analysis and modeling were performed in Python~3.11. \texttt{geopandas} was used to read fire boundary shapefiles; \texttt{rasterio} for raster I/O and reprojection; \texttt{py3dep} for DEM retrieval; \texttt{scikit-learn} for preprocessing, model training, and evaluation; and \texttt{matplotlib} for visualization.
+
+% ============================================================
+\section{Exploratory Data Analysis}
+\label{sec:eda}
+
+Before modeling, exploratory analyses were conducted to understand the features and their relationship to burn severity.
+
+\subsection{Feature Distributions by Class}
+Figure~\ref{fig:feature_distributions} shows the class-conditional density distributions of each feature. Upon visual inspection, each feature exhibits divergent distributions for burned versus unburned pixels---that is, the distribution of feature values corresponding to burned pixels is visually distinct from that of unburned pixels. This provides a qualitative sanity check that the model should be able to discriminate between the two classes to some extent.
+
+Several patterns emerge. Burned pixels tend to have higher NDVI, NBR, and NDMI values, consistent with denser, more moisture-laden vegetation being more common in areas that ultimately burn---likely because these areas represent denser forests with greater fuel loads. Elevation and slope also show separation, with burned pixels distributed across a wider range of elevations and steeper slopes. For aspect, the cosine component (which distinguishes north-facing from south-facing slopes) shows more class separation than the sine component (east vs.\ west). This aligns with the observation that south-facing slopes in the Northern Hemisphere receive more direct sunlight, resulting in drier fuels and different fire behavior than north-facing slopes.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig_feature_distributions.pdf}
+  \caption{Class-conditional density distributions for all seven features. Burned and unburned pixels show visually distinct distributions across all features, suggesting discriminative signal.}
+  \label{fig:feature_distributions}
+\end{figure*}
+
+% ============================================================
+\section{Results}
+\label{sec:results}
+
+\subsection{Baseline Performance (Threshold = 0.50)}
+
+Table~\ref{tab:cv_metrics} reports the mean and standard deviation of evaluation metrics across the five spatial-block CV folds at the default 0.50 decision threshold.
+
+The model achieves 91.8\% overall accuracy, but this is only marginally better than the 90.5\% a trivial majority-class classifier would achieve. More informative metrics reveal modest but meaningful signal: balanced accuracy is 61.7\% (vs.\ 50\% trivial), Cohen's $\kappa$ is 0.328 (vs.\ 0 trivial), and ROC AUC is 0.833, indicating reasonable discrimination between classes in the predicted probabilities.
+
+The per-class metrics expose a stark asymmetry. The model achieves 99.0\% recall on burned pixels but only 24.4\% recall on unburned pixels. In other words, the model correctly identifies nearly all burned pixels but misses about three-quarters of unburned pixels, classifying them as burned. This is expected given the severe class imbalance: with $\sim$90\% of training pixels labeled as burned, the model's default threshold is naturally biased toward predicting the majority class.
+
+\begin{table}[t]
+  \centering
+  \caption{Cross-validated performance metrics (5-fold spatial block CV) at the default 0.50 decision threshold. Values are mean $\pm$ standard deviation across folds.}
+  \label{tab:cv_metrics}
+  \begin{tabular}{@{}lr@{}}
+    \toprule
+    Metric & Mean $\pm$ Std \\
+    \midrule
+    Accuracy           & $0.918 \pm 0.010$ \\
+    Balanced accuracy  & $0.617 \pm 0.030$ \\
+    Cohen's $\kappa$   & $0.328 \pm 0.072$ \\
+    ROC AUC            & $0.833 \pm 0.030$ \\
+    Brier score        & $0.066 \pm 0.007$ \\
+    \midrule
+    Recall (unburned)    & $0.244 \pm 0.061$ \\
+    Recall (burned)      & $0.990 \pm 0.003$ \\
+    Precision (unburned) & $0.706 \pm 0.052$ \\
+    Precision (burned)   & $0.925 \pm 0.010$ \\
+    F1 (unburned)        & $0.360 \pm 0.074$ \\
+    F1 (burned)          & $0.956 \pm 0.006$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Figure~\ref{fig:confusion_matrix} shows the aggregated confusion matrix across all five folds, and Figure~\ref{fig:burn_probability} shows the predicted burn probability map from the model fit on all data.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.85\columnwidth]{figures/fig_confusion_matrix.pdf}
+  \caption{Aggregated confusion matrix across all five spatial-block CV folds (default threshold = 0.50).}
+  \label{fig:confusion_matrix}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.85\columnwidth]{figures/fig_burn_probability.pdf}
+  \caption{Predicted burn probability map from the logistic regression model fit on all data.}
+  \label{fig:burn_probability}
+\end{figure}
+
+\subsection{Model Calibration}
+Figure~\ref{fig:reliability_curve} shows the reliability (calibration) curve for the model fit on all data. The predicted probabilities track the observed burn frequencies reasonably well, indicating that the logistic regression's probability estimates are well calibrated. This is an important property if the model's outputs are to be used for risk assessment rather than hard classification.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.85\columnwidth]{figures/fig_reliability_curve.pdf}
+  \caption{Reliability curve comparing predicted probabilities to observed burn frequencies (10 quantile-based bins, all-data fit).}
+  \label{fig:reliability_curve}
+\end{figure}
+
+\subsection{Feature Importance}
+Table~\ref{tab:coefficients} reports the standardized logistic regression coefficients fit on all data. NBR has the largest positive coefficient (4.91), meaning that higher pre-fire NBR---indicating more intact vegetation structure---is most strongly associated with burning. NDMI has the largest negative coefficient ($-3.63$), followed by NDVI ($-0.94$). Elevation (0.98) and slope (0.48) have moderate positive effects, and the aspect components have smaller effects, with $\cos(\text{aspect})$ ($-0.40$) showing a stronger association than $\sin(\text{aspect})$ ($-0.11$), consistent with the EDA observations about north--south aspect separation.
+
+\begin{table}[t]
+  \centering
+  \caption{Standardized logistic regression coefficients (fit on all data), sorted by absolute magnitude.}
+  \label{tab:coefficients}
+  \begin{tabular}{@{}lr@{}}
+    \toprule
+    Feature & Coefficient \\
+    \midrule
+    NBR              & $+4.911$ \\
+    NDMI             & $-3.626$ \\
+    Elevation        & $+0.979$ \\
+    NDVI             & $-0.935$ \\
+    Slope            & $+0.484$ \\
+    $\cos(\text{aspect})$ & $-0.400$ \\
+    $\sin(\text{aspect})$ & $-0.105$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Decision Threshold Tuning}
+
+Figure~\ref{fig:threshold_sweep} shows the threshold sweep. Cohen's $\kappa$ is maximized at a threshold of 0.77, yielding $\kappa = 0.402 \pm 0.048$ and balanced accuracy of 69.9\% (compared to $\kappa = 0.328$ and balanced accuracy of 61.7\% at the default 0.50 threshold).
+
+Table~\ref{tab:threshold_comparison} compares full-data metrics at the two thresholds. Raising the threshold from 0.50 to 0.77 nearly doubles unburned recall (from 24.5\% to 45.5\%), at the cost of modestly reduced burned recall (99.0\%~$\to$~94.6\%) and a small drop in overall accuracy (91.9\%~$\to$~89.9\%). Cohen's $\kappa$ increases by 23\% (0.332~$\to$~0.408), and balanced accuracy increases by 14\% (61.7\%~$\to$~70.1\%).
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{figures/fig_threshold_sweep.pdf}
+  \caption{Decision threshold sweep showing Cohen's $\kappa$ (solid) and balanced accuracy (dashed) as a function of threshold. The vertical red line marks the optimal threshold at 0.77.}
+  \label{fig:threshold_sweep}
+\end{figure}
+
+\begin{table}[t]
+  \centering
+  \caption{Comparison of model performance at the default (0.50) and tuned (0.77) decision thresholds (full-data evaluation).}
+  \label{tab:threshold_comparison}
+  \begin{tabular}{@{}lrr@{}}
+    \toprule
+    Metric & Default (0.50) & Tuned (0.77) \\
+    \midrule
+    Cohen's $\kappa$     & 0.332 & 0.408 \\
+    Balanced accuracy    & 0.617 & 0.701 \\
+    Accuracy             & 0.919 & 0.899 \\
+    \midrule
+    Recall (unburned)    & 0.245 & 0.455 \\
+    Precision (unburned) & 0.715 & 0.471 \\
+    Recall (burned)      & 0.990 & 0.946 \\
+    Precision (burned)   & 0.926 & 0.943 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Figure~\ref{fig:prediction_maps} shows the spatial effect of threshold tuning: the tuned model correctly reclassifies many false-positive (incorrectly predicted burned) pixels as unburned, though some true unburned pixels are still missed.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig_prediction_maps.pdf}
+  \caption{Predicted burn maps at the default 0.50 threshold (left) and the tuned 0.77 threshold (right). The tuned threshold produces a more spatially heterogeneous prediction that better identifies unburned areas.}
+  \label{fig:prediction_maps}
+\end{figure*}
+
+% ============================================================
+\section{Discussion}
+\label{sec:discussion}
+
+\subsection{Interpretation of Results}
+A trivial model predicting the majority class (burned) would achieve $\sim$90\% accuracy but 0\% recall on unburned pixels and a Cohen's $\kappa$ of zero. The logistic regression model achieves $\kappa = 0.328$ at the default threshold, indicating that there is meaningful signal in the pre-fire features that helps discriminate burned from unburned pixels---even with a simple linear model and spatial cross-validation designed to penalize spatial memorization.
+
+The low recall on unburned pixels at the default threshold (24.4\%) is a direct consequence of the class imbalance. With $\sim$90\% of pixels burned, the model's learned decision boundary is biased toward predicting the majority class. Threshold tuning partially addresses this: at 0.77, unburned recall rises to 45.5\%, but precision drops from 71.5\% to 47.1\%, reflecting the fundamental difficulty of identifying the minority class.
+
+The choice of decision threshold depends on the operational context. If the goal is to identify all areas that \emph{might} remain unburned (to avoid wasting prescribed burn resources on them), higher unburned recall is desirable even at the cost of more false alarms. Conversely, if the goal is to flag only the most confidently unburned areas, higher precision is preferred. Cohen's $\kappa$ offers a balanced compromise, which is why it was used as the tuning objective.
+
+\subsection{Feature Insights}
+The logistic regression coefficients provide some interpretability. The spectral indices (NBR, NDMI, NDVI) carry the strongest signal, with NBR---which captures the contrast between near-infrared and shortwave infrared reflectance---being the most predictive. This is consistent with NBR being the basis of the dNBR metric used by MTBS to assess burn severity \citep{eidenshink2007mtbs}. The topographic features contribute more modestly: higher elevation and steeper slopes are associated with burning, and the cosine of aspect (distinguishing north- from south-facing slopes) is more informative than the sine (east vs.\ west), consistent with solar exposure effects on fuel moisture.
+
+\subsection{Limitations}
+Several limitations should be noted. First, the model is trained and evaluated on a single fire. The CZU fire burned predominantly in dense forest and chaparral; performance on fires in other vegetation types or climate regimes is unknown. Second, even with spatial block cross-validation, pixels near block boundaries may still be correlated with adjacent training blocks, potentially inflating performance estimates slightly. Third, the binary burned/unburned framing discards severity information that would be useful in practice. Finally, logistic regression assumes linear relationships between features and the log-odds of burning, which may not capture the complex interactions that drive fire behavior.
+
+% ============================================================
+\section{Future Work}
+\label{sec:future}
+
+Several directions could improve upon these initial results:
+
+\begin{enumerate}[nosep]
+  \item \textbf{Evaluate across multiple fires.} Training and evaluating on multiple fires would test generalization across different vegetation types, geographies, and fire weather conditions. Cross-fire validation---training on some fires and testing on others---would provide the most stringent test.
+  \item \textbf{Multiclass severity prediction.} Extending from binary classification to predicting all MTBS severity levels (Low, Moderate, High) would be more informative for land managers. A two-stage approach, as in the Double-Step U-Net \citep{farasin2020doublestep}, could first classify burned vs.\ unburned and then predict severity among burned pixels.
+  \item \textbf{More complex models.} Random forests have been shown to outperform logistic regression for burn severity prediction \citep{potter2022scu, simafranca2024superlearner}. Neural networks and spatial models such as U-Net \citep{farasin2020doublestep} could capture non-linear interactions and spatial context.
+  \item \textbf{Additional features.} Higher-fidelity LiDAR-derived DEMs, fuel moisture indices, historical fire perimeters, and weather data could improve prediction.
+  \item \textbf{Image segmentation framing.} Reformulating the task as semantic segmentation (e.g., U-Net) would allow the model to exploit spatial patterns in the input imagery directly.
+  \item \textbf{Weather integration.} Incorporating real-time or forecast weather data could help determine safe windows for conducting prescribed burns on high-risk areas.
+\end{enumerate}
+
+% ============================================================
+\section{Conclusion}
+\label{sec:conclusion}
+
+This project demonstrates that even a simple logistic regression model trained on pre-fire satellite imagery and topographic features can identify burned versus unburned areas with signal beyond a trivial baseline, offering a proof-of-concept that pre-fire data alone can be used to proactively assess burn risk. While there is significant room for improvement---through more complex architectures, multiclass severity prediction, and training across multiple fires---these initial results suggest that data-driven approaches could eventually help land managers more effectively prioritize where to conduct prescribed burns, supporting the broader shift toward actively stewarding California's fire-adapted landscapes.
+
+% ============================================================
+\bibliography{references}
+
+\end{document}
