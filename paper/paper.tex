@@ -3,7 +3,6 @@
 \usepackage[margin=0.75in]{geometry}
 \usepackage{graphicx}
 \usepackage{amsmath,amssymb}
-\usepackage{booktabs}
 \usepackage{caption}
 \usepackage{subcaption}
 \usepackage{hyperref}
@@ -80,28 +79,12 @@ Figure~\ref{fig:severity_maps} shows the MTBS thematic severity classification a
   \label{fig:severity_maps}
 \end{figure*}
 
-\begin{table}[t]
+\begin{figure}[t]
   \centering
-  \caption{Distribution of MTBS severity classes within the CZU fire perimeter (386,233 total pixels). Classes~5 and~6 are excluded from modeling.}
+  \includegraphics[width=0.75\columnwidth]{figures/tab_class_distribution.pdf}
+  \caption{Distribution of MTBS severity classes within the CZU fire perimeter. Classes~5 and~6 are excluded from modeling.}
   \label{tab:class_distribution}
-  \begin{tabular}{@{}clrr@{}}
-    \toprule
-    Class & Label & Pixels & Pct.\ (\%) \\
-    \midrule
-    1 & Unburned/Low       &  35,270 &  9.13 \\
-    2 & Low                & 119,212 & 30.87 \\
-    3 & Moderate           & 100,817 & 26.10 \\
-    4 & High               & 129,954 & 33.65 \\
-    5 & Increased Greenness &     688 &  0.18 \\
-    6 & Mask / No Data     &     287 &  0.07 \\
-    \midrule
-    \multicolumn{2}{l}{\textbf{Binary (classes 1--4 only)}} & \textbf{387,943} & \\
-    \cmidrule{1-2}
-    & Unburned (0)        &  37,010 &  9.54 \\
-    & Burned (1)          & 350,933 & 90.46 \\
-    \bottomrule
-  \end{tabular}
-\end{table}
+\end{figure}
 
 \begin{figure}[t]
   \centering
@@ -213,29 +196,12 @@ The model achieves 91.8\% overall accuracy, but this is only marginally better t
 
 The per-class metrics expose a stark asymmetry. The model achieves 99.0\% recall on burned pixels but only 24.4\% recall on unburned pixels. In other words, the model correctly identifies nearly all burned pixels but misses about three-quarters of unburned pixels, classifying them as burned. This is expected given the severe class imbalance: with $\sim$90\% of training pixels labeled as burned, the model's default threshold is naturally biased toward predicting the majority class.
 
-\begin{table}[t]
+\begin{figure}[t]
   \centering
+  \includegraphics[width=0.65\columnwidth]{figures/tab_cv_metrics.pdf}
   \caption{Cross-validated performance metrics (5-fold spatial block CV) at the default 0.50 decision threshold. Values are mean $\pm$ standard deviation across folds.}
   \label{tab:cv_metrics}
-  \begin{tabular}{@{}lr@{}}
-    \toprule
-    Metric & Mean $\pm$ Std \\
-    \midrule
-    Accuracy           & $0.918 \pm 0.010$ \\
-    Balanced accuracy  & $0.617 \pm 0.030$ \\
-    Cohen's $\kappa$   & $0.328 \pm 0.072$ \\
-    ROC AUC            & $0.833 \pm 0.030$ \\
-    Brier score        & $0.066 \pm 0.007$ \\
-    \midrule
-    Recall (unburned)    & $0.244 \pm 0.061$ \\
-    Recall (burned)      & $0.990 \pm 0.003$ \\
-    Precision (unburned) & $0.706 \pm 0.052$ \\
-    Precision (burned)   & $0.925 \pm 0.010$ \\
-    F1 (unburned)        & $0.360 \pm 0.074$ \\
-    F1 (burned)          & $0.956 \pm 0.006$ \\
-    \bottomrule
-  \end{tabular}
-\end{table}
+\end{figure}
 
 Figure~\ref{fig:confusion_matrix} shows the aggregated confusion matrix across all five folds, and Figure~\ref{fig:burn_probability} shows the predicted burn probability map from the model fit on all data.
 
@@ -266,24 +232,12 @@ Figure~\ref{fig:reliability_curve} shows the reliability (calibration) curve for
 \subsection{Feature Importance}
 Table~\ref{tab:coefficients} reports the standardized logistic regression coefficients fit on all data. NBR has the largest positive coefficient (4.91), meaning that higher pre-fire NBR---indicating more intact vegetation structure---is most strongly associated with burning. NDMI has the largest negative coefficient ($-3.63$), followed by NDVI ($-0.94$). Elevation (0.98) and slope (0.48) have moderate positive effects, and the aspect components have smaller effects, with $\cos(\text{aspect})$ ($-0.40$) showing a stronger association than $\sin(\text{aspect})$ ($-0.11$), consistent with the EDA observations about north--south aspect separation.
 
-\begin{table}[t]
+\begin{figure}[t]
   \centering
+  \includegraphics[width=0.55\columnwidth]{figures/tab_coefficients.pdf}
   \caption{Standardized logistic regression coefficients (fit on all data), sorted by absolute magnitude.}
   \label{tab:coefficients}
-  \begin{tabular}{@{}lr@{}}
-    \toprule
-    Feature & Coefficient \\
-    \midrule
-    NBR              & $+4.911$ \\
-    NDMI             & $-3.626$ \\
-    Elevation        & $+0.979$ \\
-    NDVI             & $-0.935$ \\
-    Slope            & $+0.484$ \\
-    $\cos(\text{aspect})$ & $-0.400$ \\
-    $\sin(\text{aspect})$ & $-0.105$ \\
-    \bottomrule
-  \end{tabular}
-\end{table}
+\end{figure}
 
 \subsection{Decision Threshold Tuning}
 
@@ -298,25 +252,12 @@ Table~\ref{tab:threshold_comparison} compares full-data metrics at the two thres
   \label{fig:threshold_sweep}
 \end{figure}
 
-\begin{table}[t]
+\begin{figure}[t]
   \centering
-  \caption{Comparison of model performance at the default (0.50) and tuned (0.77) decision thresholds (full-data evaluation).}
+  \includegraphics[width=0.75\columnwidth]{figures/tab_threshold_comparison.pdf}
+  \caption{Comparison of model performance at the default (0.50) and tuned decision thresholds (full-data evaluation).}
   \label{tab:threshold_comparison}
-  \begin{tabular}{@{}lrr@{}}
-    \toprule
-    Metric & Default (0.50) & Tuned (0.77) \\
-    \midrule
-    Cohen's $\kappa$     & 0.332 & 0.408 \\
-    Balanced accuracy    & 0.617 & 0.701 \\
-    Accuracy             & 0.919 & 0.899 \\
-    \midrule
-    Recall (unburned)    & 0.245 & 0.455 \\
-    Precision (unburned) & 0.715 & 0.471 \\
-    Recall (burned)      & 0.990 & 0.946 \\
-    Precision (burned)   & 0.926 & 0.943 \\
-    \bottomrule
-  \end{tabular}
-\end{table}
+\end{figure}
 
 Figure~\ref{fig:prediction_maps} shows the spatial effect of threshold tuning: the tuned model correctly reclassifies many false-positive (incorrectly predicted burned) pixels as unburned, though some true unburned pixels are still missed.
 
