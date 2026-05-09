@@ -1,4 +1,4 @@
-# Burn severity prediction (baseline) — CZU Lightning Complex (2020)
+# Burn severity prediction — CZU Lightning Complex (2020)
 
 This repo explores how far a **simple baseline model (Logistic Regression)** can go on a **simplified wildfire burn-severity task**: predict **burned vs. unburned** at 30 m resolution using only **pre-fire** covariates like surface reflectance (i.e. greenness) derived from satellite imagery and topographical data like slope, elevation, and aspect.
 
