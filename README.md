@@ -49,11 +49,15 @@ This can be improved substantially. This project was more of a sanity-check to s
 
   <img src="paper/figures/readme/fig_cv_folds.png" width="900" alt="Spatial block cross-validation folds" />
 
+  <img src="paper/figures/readme/fig_cv_union.png" width="650" alt="Union of CV folds (each block appears in test set once)" />
+
 - **Threshold tuning to squeeze performance from a simple model**: rather than taking the default 0.50 cutoff, the notebook sweeps thresholds and selects **0.77** from held-out CV predictions, improving minority-class (unburned) recall substantially while keeping the model interpretable.
 
   <img src="paper/figures/readme/fig_threshold_sweep.png" width="700" alt="Threshold sweep showing balanced accuracy and related metrics" />
 
 - **All inputs are pre-fire and widely available**: features come from **Landsat 8 surface reflectance** (NDVI/NBR/NDMI) and a **USGS DEM** (elevation/slope/aspect), so the approach is framed as **proactive risk mapping** rather than post-fire assessment.
+
+  <img src="paper/figures/readme/fig_prefire_indices.png" width="900" alt="Pre-fire spectral indices: NDVI, NBR, NDMI" />
 
   <img src="paper/figures/readme/fig_dem_slope_aspect.png" width="900" alt="Topographic features: elevation, slope, aspect" />
 
