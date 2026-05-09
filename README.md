@@ -21,7 +21,7 @@ Wildfire policy in California is increasingly focused on proactive land stewards
 Using the CZU Aug Lightning Complex Fire (Santa Cruz Mountains; ignited Aug 16, 2020) as a single-fire case study, the pipeline:
 
 - **Labels (ground truth)**: MTBS thematic burn severity, collapsed to **binary**  
-  - burned \(=\) Low / Moderate / High \(\ge 2\)  
+  - burned \(=\) Low / Moderate / High \(>= 2\)  
   - unburned \(=\) Unburned/Low \(= 1\)  
   - dataset size: **387,943 pixels** with **90.5% burned / 9.5% unburned**
 - **Computes pre-fire features (7 total)**: Landsat 8 surface reflectance indices **NDVI, NBR, NDMI** + DEM-derived **elevation, slope, sin(aspect), cos(aspect)**
@@ -49,7 +49,7 @@ This can be improved substantially. This project was more of a sanity-check to s
 
   <img src="paper/figures/readme/fig_cv_folds.png" width="900" alt="Spatial block cross-validation folds" />
 
-  <img src="paper/figures/readme/fig_cv_union.png" width="650" alt="Union of CV folds (each block appears in test set once)" />
+  <img src="paper/figures/readme/fig_cv_union.png" width="420" alt="Union of CV folds (each block appears in test set once)" />
 
 - **Threshold tuning to squeeze performance from a simple model**: rather than taking the default 0.50 cutoff, the notebook sweeps thresholds and selects **0.77** from held-out CV predictions, improving minority-class (unburned) recall substantially while keeping the model interpretable.
 
@@ -61,9 +61,17 @@ This can be improved substantially. This project was more of a sanity-check to s
 
   <img src="paper/figures/readme/fig_dem_slope_aspect.png" width="900" alt="Topographic features: elevation, slope, aspect" />
 
-- **Interpretability by design**: logistic regression coefficients provide a straightforward view into which covariates are most associated with burned vs. unburned outcomes (as a baseline to compare against more complex models).
+- **Logistic regression is (somewhat) interpretable**: logistic regression coefficients provide a straightforward view into which covariates are most associated with burned vs. unburned outcomes (as a baseline to compare against more complex models). Standardized coefficients fit on **all data** (see writeup):
 
-  <img src="paper/figures/readme/tab_coefficients.png" width="520" alt="Standardized logistic regression coefficients" />
+  | Feature | Standardized coefficient |
+  | --- | ---: |
+  | NBR | 4.91 |
+  | NDMI | −3.63 |
+  | Elevation | 0.98 |
+  | NDVI | −0.94 |
+  | Slope | 0.48 |
+  | cos(aspect) | −0.40 |
+  | sin(aspect) | −0.11 |
 
 ## How to reproduce
 
