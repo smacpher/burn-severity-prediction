@@ -2,7 +2,7 @@
 
 This repo explores how far a **simple baseline model (Logistic Regression)** can go on a **simplified wildfire burn-severity task**: predict **burned vs. unburned** at 30 m resolution using only **pre-fire** covariates like surface reflectance (i.e. greenness) derived from satellite imagery and topographical data like slope, elevation, and aspect.
 
-This work builds on prior research in burn severity modeling and is **not making novel contributions** (see the [**writeup**](paper/paper.pdf) for references). I was motivated to learn about ways machine learning can be used to improve wildfire management.
+This project builds off of prior burn severity research and was mostly just a way for me to learn about how machine learning is being applied to wildfire prevention and run a simple research project end-to-end.
 
 See the:
 - [**writeup**](paper/paper.pdf);
@@ -10,13 +10,13 @@ See the:
 
 for details.
 
-## Why work on something like this?
+## Motivation
 
 Wildfire policy in California is increasingly focused on proactive land stewardship (e.g., prescribed and cultural burning), but deciding **where** to treat is resource-intensive and often guided by coarse heuristics (like the last time an area was burned). Pre-fire satellite imagery and topography might provide a more accurate, scalable way to estimate where fire is more likely to burn, and what areas are at risk for burning more severely, which could help prioritize limited treatment capacity. (See the [**writeup**](paper/paper.pdf) for a longer discussion.)
 
 <img src="paper/figures/readme/fig_severity_maps.png" width="900" alt="MTBS severity and derived burned/unburned labels" />
 
-## What this does
+## Methodology
 
 Using the CZU Aug Lightning Complex Fire (Santa Cruz Mountains; ignited Aug 16, 2020) as a single-fire case study, the pipeline:
 
@@ -73,17 +73,14 @@ This can be improved substantially. This project was more of a sanity-check to s
   | cos(aspect) | −0.40 |
   | sin(aspect) | −0.11 |
 
-## How to reproduce
+## Reproducing
 
 - Open and run `notebooks/burn_severity.ipynb`
 - The notebook downloads/loads inputs, constructs the feature matrix, runs spatial CV, and regenerates paper-quality figures in `paper/figures/`.
 
-## Scope / limitations
+## Scope and limitations
 
 - **Single-fire study**: trained + evaluated on one event (CZU 2020), so generalization across vegetation types, regions, and weather regimes is untested.
 - **Binary framing**: collapses burn severity into burned vs. unburned (useful for a baseline; less informative than multiclass severity).
 - **Baseline model**: logistic regression is intentionally simple; future work might include multi-fire training and non-linear models.
 
-## Contact
-
-If you work in this space and have suggestions for improvement or just want to chat, do reach out!
