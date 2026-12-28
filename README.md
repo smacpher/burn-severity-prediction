@@ -4,12 +4,6 @@ This repo explores how far a **simple baseline model (Logistic Regression)** can
 
 This project builds off of prior burn severity research and was mostly just a way for me to learn about how machine learning is being applied to wildfire prevention and run a simple research project end-to-end.
 
-See the:
-- [**writeup**](paper/paper.pdf);
-- and [**notebook**](notebooks/burn_severity.ipynb);
-
-for details.
-
 ## Motivation
 
 Wildfire policy in California is increasingly focused on proactive land stewardship (e.g., prescribed and cultural burning), but deciding **where** to treat is resource-intensive and often guided by coarse heuristics (like the last time an area was burned). Pre-fire satellite imagery and topography might provide a more accurate, scalable way to estimate where fire is more likely to burn, and what areas are at risk for burning more severely, which could help prioritize limited treatment capacity. (See the [**writeup**](paper/paper.pdf) for a longer discussion.)
